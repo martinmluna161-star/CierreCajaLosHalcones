@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; form-action 'none'; base-uri 'none'">
+<title>Cierre de caja · Los Halcones</title>
+<link rel="icon" href="logo.png"><link rel="stylesheet" href="estilos.css"></head><body class="fuera">
+<div id="login"><form><img src="logo.png" alt="Ferretera Los Halcones"><h1>Cierre de caja</h1>
+<label for="clave">Clave de ingreso</label><div class="cl"><input id="clave" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required><button type="button" id="ver" aria-pressed="false">Mostrar</button></div>
+<button class="pri" id="entrar">Entrar</button><p id="lmsg" role="alert"></p></form></div>
+<header><img src="logo.png" alt="Ferretera Los Halcones"><h1>Cierre de caja</h1><span class="sp"></span><span id="est" role="status"></span>
+<button id="load" class="pri">Cargar reportes</button><input type="file" id="files" multiple accept=".xls,.xlsx,.pdf" hidden><button id="salir">Salir</button></header>
+<div id="msg" role="status"></div><nav role="tablist"></nav><main></main>
+<script src="lib/xlsx.core.min.js"></script>
+<script src="lib/pdf.min.js"></script>
+<script src="config.js"></script>
+<script src="nube.js"></script>
+<script src="app.js"></script>
+</body></html>

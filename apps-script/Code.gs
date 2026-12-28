@@ -20,10 +20,19 @@ var TABLAS = {
     'Fondo inicial', 'Gastos y retiros', 'Entregó', 'Recibió', 'Observaciones', 'Cerrada el', 'Veces reabierta'],
   'Ventas por día': ['Día', 'Comprobantes', 'Venta neta', 'Cobrado en el momento', 'Cuenta corriente',
     'Efectivo', 'MercadoPago', 'MODO QR', 'Tarjeta de débito', 'Tarjeta de crédito', 'Otros medios',
-    'Combinado sin repartir', 'Sin medio de pago']
+    'Combinado sin repartir', 'Sin medio de pago'],
+  'Comprobantes': ['Día', 'Hora', 'Tipo', 'Número', 'Cliente', 'Medio de pago', 'Importe', 'En cuenta corriente', 'Saldo pendiente', 'Suma como venta'],
+  'Productos vendidos': ['Día', 'Hora', 'Comprobante', 'Cliente', 'Código', 'Producto', 'Cantidad', 'Precio unitario', 'Importe'],
+  'Cobros MercadoPago': ['Día', 'Hora', 'Canal', 'Forma de pago', 'Cobrado', 'Reembolsado', 'Tasa', 'ID'],
+  'Diferencias MercadoPago': ['Día', 'Tipo de diferencia', 'Hora cobro', 'Canal', 'Forma de pago', 'ID', 'Cobrado', 'Hora venta', 'Comprobante', 'Cliente', 'Medio en Cuántico', 'Vendido', 'Diferencia']
 };
+var POR_DIA = ['Comprobantes', 'Productos vendidos', 'Cobros MercadoPago'];   // al cambiar un día se reemplazan todos sus renglones
+var ENTERA = 'Diferencias MercadoPago';                                        // se rehace completa
 var SIN_DECIMALES = ['Comprobantes', 'Veces reabierta'];
-var TEXTO = ['Estado', 'Entregó', 'Recibió', 'Observaciones', 'Cerrada el'];
+var TEXTO = ['Estado', 'Entregó', 'Recibió', 'Observaciones', 'Cerrada el', 'Hora', 'Tipo', 'Número', 'Cliente', 'Medio de pago',
+  'En cuenta corriente', 'Suma como venta', 'Comprobante', 'Código', 'Producto', 'Canal', 'Forma de pago', 'ID',
+  'Tipo de diferencia', 'Hora cobro', 'Hora venta', 'Medio en Cuántico'];
+var ANCHAS = ['Observaciones', 'Producto', 'Cliente', 'Tipo de diferencia'];
 
 /* ---------- menú del Sheet ---------- */
 function onOpen() {
@@ -48,7 +57,7 @@ function guardarClave_(clave) {
 }
 
 /* ---------- pedidos de la página ---------- */
-function doGet() { return responder_({ ok: true, servicio: 'cierre-de-caja' }); }
+function doGet() { return responder_({ ok: true, servicio: 'cierre-de-caja', codigo: 2 }); }
 
 function doPost(e) {
   try {
@@ -156,6 +165,8 @@ function guardar_(p) {
       hoja.getRange(ini, 1, nuevas.length, nuevas[0].length).setValues(nuevas);
     }
     Object.keys(TABLAS).forEach(function (t) { tabla_(t, cambios.filter(function (c) { return c.tabla === t && c.fila; })); });
+    POR_DIA.forEach(function (t) { porDia_(t, cambios.filter(function (c) { return c.renglones && c.renglones[t]; })); });
+    if (p.diferencias) entera_(ENTERA, p.diferencias);
     SpreadsheetApp.flush();
     return { ok: true, version: v, cambios: novedades_(filas, desde, vistos) };
   });
@@ -179,6 +190,45 @@ function tabla_(nombre, cambios) {
   hoja.getRange(2, 1, hoja.getLastRow() - 1, cab.length).sort({ column: 1, ascending: false });
 }
 
+function renglon_(cab, fila) {
+  var f = String(fila[0]).split('-'), r = cab.map(function (t, i) { return celda_(fila[i]); });
+  r[0] = new Date(Number(f[0]), Number(f[1]) - 1, Number(f[2]), 12);
+  return r;
+}
+
+function agregar_(hoja, cab, filas) {
+  if (!filas.length) return;
+  var ini = hoja.getLastRow() + 1, faltan = ini + filas.length - 1 - hoja.getMaxRows();
+  if (faltan > 0) hoja.insertRowsAfter(hoja.getMaxRows(), faltan + 200);
+  hoja.getRange(ini, 1, filas.length, cab.length).setValues(filas);
+}
+
+function porDia_(nombre, cambios) {
+  if (!cambios.length) return;
+  var cab = TABLAS[nombre], hoja = SpreadsheetApp.getActive().getSheetByName(nombre), n = hoja.getLastRow() - 1, sacar = {}, filas = [];
+  var viejas = n > 0 ? hoja.getRange(2, 1, n, 1).getValues().map(function (f) { return dia_(f[0]); }) : [];
+  cambios.forEach(function (c) {
+    sacar[c.k.split(':')[1]] = 1;
+    c.renglones[nombre].forEach(function (r) { filas.push(renglon_(cab, r)); });
+  });
+  agregar_(hoja, cab, filas);
+  for (var i = viejas.length - 1; i >= 0; i--) {
+    if (!sacar[viejas[i]]) continue;
+    var fin = i;
+    while (i > 0 && sacar[viejas[i - 1]]) i--;
+    if (fin - i + 1 >= hoja.getMaxRows() - 1) hoja.insertRowsAfter(hoja.getMaxRows(), 100);   // no se pueden borrar todas las filas
+    hoja.deleteRows(i + 2, fin - i + 1);
+  }
+  n = hoja.getLastRow() - 1;
+  if (n > 0) hoja.getRange(2, 1, n, cab.length).sort([{ column: 1, ascending: false }, { column: 2, ascending: true }]);
+}
+
+function entera_(nombre, filas) {
+  var cab = TABLAS[nombre], hoja = SpreadsheetApp.getActive().getSheetByName(nombre), n = hoja.getLastRow() - 1;
+  if (n > 0) hoja.getRange(2, 1, n, cab.length).clearContent();
+  agregar_(hoja, cab, filas.map(function (f) { return renglon_(cab, f); }));
+}
+
 function dia_(x) { return x instanceof Date ? Utilities.formatDate(x, SpreadsheetApp.getActive().getSpreadsheetTimeZone(), 'yyyy-MM-dd') : String(x); }
 
 /* un texto que empieza como fórmula se guarda como texto */
@@ -199,7 +249,7 @@ function preparar_() {
     h.setFrozenColumns(1);
     cab.forEach(function (c, j) {
       h.getRange(2, j + 1, h.getMaxRows() - 1, 1).setNumberFormat(j === 0 ? 'dd/mm/yyyy' : TEXTO.indexOf(c) >= 0 ? '@' : SIN_DECIMALES.indexOf(c) >= 0 ? '0' : MONTO);
-      h.setColumnWidth(j + 1, c === 'Observaciones' ? 300 : 125);
+      h.setColumnWidth(j + 1, ANCHAS.indexOf(c) >= 0 ? 280 : 125);
     });
   });
   if (hoja) return hoja;

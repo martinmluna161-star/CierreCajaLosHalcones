@@ -57,7 +57,7 @@ async function enviar(avisar){
   for(let vuelta=0;sucias.size&&vuelta<8;vuelta++){
     estado();
     const ks=[...sucias],a=partir(ks),cambios=await Promise.all(ks.map(async k=>({k,base:R[k]?.v||0,d:a[k]===undefined?null:await empacar(a[k]),...renglon(k)})));
-    const r=await pedir({op:'guardar',sesion,desde:version,cambios});
+    const r=await pedir({op:'guardar',sesion,desde:version,cambios,diferencias:ks.some(k=>/^(docs|mp|marca)/.test(k))?difSheet():undefined});
     if(r.error==='conflicto'){await recibir(r);continue}
     if(r.error==='sesion'){msg('');pedirClave('Pasaron varias horas desde que entraste. Escribí la clave de nuevo para seguir. No se perdió nada.');return false}
     if(r.error){reintento=setTimeout(()=>{cola=cola.then(()=>enviar())},15000);estado();
@@ -121,12 +121,17 @@ async function traerPend(){for(const [k,m,b]of await pend('readonly',s=>s.get('p
     const r=R[k]?.j??null,[q,a]=resolver(k,b,m,r);if(a)msg(a,1);poner(k,q);if(q!==r)sucias.add(k)}}
 
 /* ---- renglones para leer en el Sheet ---- */
-function renglon(k){const [t,f]=k.split(':'),x=n=>n===''||n==null?'':n;
+function renglon(k){const [t,f]=k.split(':'),x=n=>n===''||n==null?'':n,hh=h=>h?h.slice(0,5):'';
   if(t==='cierre'){const c=S.cierres[f],a=c||S.borr[f];if(!a?.cuando&&!a?.hist)return{};const z=c||a.hist?.at(-1)||a,ms=['EFEC','MP','QR MODO','TDEB','TCRE'];
     return{tabla:'Cierres',fila:[f,c?'Cerrada':'Reabierta, sin cerrar',x(z.esp),x(z.total),x(z.dif),...ms.map(m=>x(z.cont?.[m])===''?'':man(z.cont[m])),...ms.map(m=>x(z.difs?.[m])),man(z.fondo),man(z.salidas),x(z.entrega),x(z.recibe),x(z.obs),z.cuando?fh(z.cuando):'',(a.hist||[]).length]}}
   if(t==='docs'){const c=calc(f),n=m=>c.M[m]?.neto||0,ms=['EFEC','MP','QR MODO','TDEB','TCRE'];
-    return{tabla:'Ventas por día',fila:[f,c.v.length,c.neto,c.contado,c.cta,...ms.map(n),r2(Object.keys(c.M).filter(m=>m!=='CTACTE'&&!ms.includes(m)).reduce((a,m)=>a+n(m),0)),c.comb,c.sin]}}
+    return{renglones:{Comprobantes:del(f).map(d=>[f,hh(d.h),COD[d.cod]||d.cod,String(d.num),d.nom,d.med.map(medN).join(' + '),sg(d),d.cc?'Sí':'No',d.saldo,NOVENTA.includes(d.cod)?'No':'Sí']),
+      'Productos vendidos':del(f).filter(d=>!NOVENTA.includes(d.cod)).flatMap(d=>d.it.map(i=>[f,hh(d.h),d.cod+' '+d.num,d.nom,i[0],i[1],RESTA(d.cod)?-i[2]:i[2],i[3],RESTA(d.cod)?-i[4]:i[4]]))},
+      tabla:'Ventas por día',fila:[f,c.v.length,c.neto,c.contado,c.cta,...ms.map(n),r2(Object.keys(c.M).filter(m=>m!=='CTACTE'&&!ms.includes(m)).reduce((a,m)=>a+n(m),0)),c.comb,c.sin]}}
+  if(t==='mp')return{renglones:{'Cobros MercadoPago':Object.values(S.mp?.pagos||{}).filter(p=>p.f===f).map(p=>[f,hh(p.h),p.mc,p.mp,p.g,p.reem,p.fee,p.id])}};
   return{}}
+function difSheet(){cacheMP=null;const X=S.mp&&cruce();if(!X)return[];
+  return difMP(X).map(([t,p,d,dif,cli])=>[(p||d).f,t,p?.h.slice(0,5),p?.mc,p?.mp,p?.id,p?p.q:'',d?.h,d?d.cod+' '+d.num:'',d?.nom||cli,d?.med.map(medN).join(' + '),d?d.tot:'',dif].map(x=>x??'')).sort((a,b)=>a[0]<b[0]?1:a[0]>b[0]?-1:0)}
 
 /* ---- ingreso ---- */
 const lmsg=(t,e)=>{$('#lmsg').className=e?'esp':'';$('#lmsg').textContent=t||''};

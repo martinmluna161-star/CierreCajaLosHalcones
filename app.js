@@ -159,6 +159,12 @@ const ccDia=f=>{const X=S.mp&&cubreMP(f)?cruce():null;return X?sumP(X.soloP.filt
 const cliCC=()=>[...new Set(Object.values(S.docs).filter(d=>d.cc&&d.ent!=='1').map(d=>d.nom))].sort();
 /* facturas de cuenta corriente, de clientes con nombre, que coinciden con el cobro por el total o por lo ya pagado */
 const sugCC=p=>Object.values(S.docs).filter(d=>d.cc&&d.ent!=='1'&&d.med[0]==='CTACTE'&&!RESTA(d.cod)&&d.f<=p.f&&(Math.abs(d.tot-p.q)<=1.01||(d.tot-d.saldo>.02&&Math.abs(d.tot-d.saldo-p.q)<=1.01)));
+/* cada diferencia: tipo, cobro, venta, importe y cliente marcado a mano */
+function difMP(X){const o=[];
+  for(const t of ['efec','importe','parcial','anulada'])for(const x of filasMP(X,t))o.push([GR[t][0],x.ps[0],x.ds[0],x.dif]);
+  for(const p of [...X.soloP].sort((a,b)=>b.q-a.q)){const m=marcaMP(p.id);o.push([TIPOS[m.t]||'Cobro sin venta, sin identificar',p,null,m.t?0:p.q,m.cli])}
+  for(const d of [...X.soloV].sort((a,b)=>b.tot-a.tot))o.push(['Venta sin cobro',null,d,-d.tot]);
+  return o}
 function pMP(){const X=cruce();
   if(!X||!X.conV.size){$('main').innerHTML=`<section class="card"><h2>${X?'No hay días en común':'Todavía no hay un resumen de MercadoPago'}</h2><p>${X?'El resumen de MercadoPago y las ventas de Cuántico son de fechas distintas.':'En MercadoPago bajá el "Resumen de ventas" en PDF y cargalo con "Cargar reportes".'}</p></section>`;return}
   const ds=[...X.conV].sort(),g=t=>X.G.filter(x=>x.tipo===t),P=t=>g(t).flatMap(x=>x.ps),bien=['ok','varias','partido','reembolsado'].flatMap(P),fee=r2(X.P.reduce((a,p)=>a+p.fee,0)),fuera=Object.values(S.mp.pagos).filter(p=>!X.conV.has(p.f));
@@ -193,8 +199,7 @@ function pMP(){const X=cruce();
     guardaM(e.dataset.mt,{t:e.value,cli:$(`[data-mc="${e.dataset.mt}"]`).value.trim()});render();ab.forEach(i=>{const x=document.getElementById(i);if(x)x.open=true});scrollTo(0,y)});
   document.querySelectorAll('[data-mc]').forEach(e=>e.onchange=()=>guardaM(e.dataset.mc,{cli:e.value.trim()}));
   $('#xm').onclick=()=>{const fv=d=>d?[fd(d.f),d.h,d.cod+' '+d.num,d.nom,d.med.map(medN).join(' + '),d.tot]:['','','','','',''],fp=p=>p?[fd(p.f),p.h,p.mc,p.mp,p.id,p.q]:['','','','','',''],R=[['Tipo de diferencia','Fecha cobro','Hora cobro','Medio de cobro','Medio de pago','ID MercadoPago','Cobrado','Fecha venta','Hora venta','Comprobante','Cliente','Medio en Cuántico','Vendido','Diferencia']];
-    for(const t of ['efec','importe','parcial','anulada'])for(const x of filasMP(X,t))R.push([GR[t][0],...fp(x.ps[0]),...fv(x.ds[0]),x.dif]);
-    for(const p of todos){const m=marcaMP(p.id),v=fv();v[3]=m.cli||'';R.push([TIPOS[m.t]||'Cobro sin venta, sin identificar',...fp(p),...v,m.t?0:p.q])};for(const d of sv)R.push(['Venta sin cobro',...fp(),...fv(d),-d.tot]);excel(R,'Diferencias','diferencias-mercadopago.xlsx')}}
+    for(const [t,p,d,dif,cli]of difMP(X)){const v=fv(d);if(!d)v[3]=cli||'';R.push([t,...fp(p),...v,dif])}excel(R,'Diferencias','diferencias-mercadopago.xlsx')}}
 
 /* ---- pantallas ---- */
 const TABS=[['dia','Cierre del día'],['res','Resumen por día'],['mp','MercadoPago'],['reg','Registro de cierres'],['ayu','Cómo se usa']];
